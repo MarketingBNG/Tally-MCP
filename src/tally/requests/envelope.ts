@@ -86,14 +86,24 @@ export interface TallyRequestOptions {
   format?: TallyWireFormat;
 }
 
-/** Escape a value for safe inclusion in an XML text node or attribute. */
+/**
+ * Escape a value for safe inclusion in an XML text node or attribute.
+ *
+ * Control characters go as character references: sent raw, an XML reader
+ * normalises CR LF to LF, and a master named "Widget\r\nSKU: ..." (the shape was
+ * seen live, 2026-10-16) then no longer matches and the voucher is refused.
+ */
 export function escapeXml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
+    .replace(/'/g, '&apos;')
+    // Every control character, line breaks included, in the form TallyPrime
+    // itself exports (e.g. the &#4; it keeps in some names).
+    // eslint-disable-next-line no-control-regex -- control characters are exactly what is encoded
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, (c) => `&#${String(c.charCodeAt(0))};`);
 }
 
 /**

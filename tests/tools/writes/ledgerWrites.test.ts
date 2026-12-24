@@ -353,3 +353,37 @@ describe('tally_alter_ledger and tally_delete_ledger', () => {
     expect(ledgers).toEqual([]);
   });
 });
+
+describe('names that differ only in spacing', () => {
+  const messy = { name: 'Office  Rent', parent: 'Indirect Expenses', opening: '0.00' };
+
+  it('finds the messy name from the tidy one, and can rename it to that', async () => {
+    ledgers = [{ ...messy }];
+    const preview = await callToolOk(registry, 'tally_alter_ledger', { name: 'Office Rent', newName: 'Office Rent' });
+    const result = await callToolOk(registry, 'tally_confirm_write', { confirmToken: preview.confirmToken });
+    expect(result.status).toMatch(/^WRITTEN and confirmed/);
+    expect(ledgers[0]?.name).toBe('Office Rent');
+  });
+
+  it('does not report a rename as confirmed when the old name is still there', async () => {
+    ledgers = [{ ...messy }];
+    importReply = () => ({ body: fixture('import-create-existing-altered.xml') });
+    const preview = await callToolOk(registry, 'tally_alter_ledger', { name: 'Office Rent', newName: 'Office Rent' });
+    const result = await callToolEnvelope(registry, 'tally_confirm_write', { confirmToken: preview.confirmToken });
+    expect(imports()).toHaveLength(1);
+    expect(JSON.stringify(result)).toContain('was found');
+    expect(JSON.stringify(result)).not.toMatch(/WRITTEN and confirmed/);
+  });
+
+  it('creates and deletes beside a ledger spelled with different spacing', async () => {
+    ledgers = [{ ...messy }];
+    const create = await callToolOk(registry, 'tally_create_ledger', { name: 'Office Rent', group: 'Indirect Expenses' });
+    const created = await callToolOk(registry, 'tally_confirm_write', { confirmToken: create.confirmToken });
+    expect(created.status).toMatch(/^WRITTEN and confirmed/);
+
+    const remove = await callToolOk(registry, 'tally_delete_ledger', { name: 'Office Rent' });
+    const removed = await callToolOk(registry, 'tally_confirm_write', { confirmToken: remove.confirmToken });
+    expect(removed.status).toMatch(/^WRITTEN and confirmed/);
+    expect(ledgers.map((l) => l.name)).toEqual(['Office  Rent']);
+  });
+});

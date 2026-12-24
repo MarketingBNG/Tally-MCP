@@ -8,6 +8,7 @@ import { conflict, masterNameSchema, writeTargetCompany } from '../shared/writeI
 import {
   assertFieldsFitKind,
   findMaster,
+  findMasterExact,
   KIND_SPECS,
   masterInputShape,
   resolveMasterFields,
@@ -68,7 +69,7 @@ export function registerAlterMasterTool(server: McpServer, deps: ToolDeps): void
         if (input.newName !== undefined && input.newName !== current.name) {
           if (!spec.canRename) throw new TallyError('INVALID_PARAMETERS', `A ${spec.label} cannot be renamed here.`);
           if (input.newName.toLowerCase() !== current.name.toLowerCase()) {
-            const clash = await findMaster(deps, company, kind, input.newName);
+            const clash = await findMasterExact(deps, company, kind, input.newName);
             if (clash !== undefined) {
               throw new TallyError('INVALID_PARAMETERS', `A ${spec.label} named "${clash.name}" already exists.`);
             }
@@ -93,13 +94,13 @@ export function registerAlterMasterTool(server: McpServer, deps: ToolDeps): void
           body: buildImportRequest('All Masters', company, [masterMessage(spec.tag, 'Alter', current.name, fields)]),
           expect: { altered: 1 },
           recheck: async (d) => {
-            const now = await findMaster(d, company, kind, current.name);
+            const now = await findMasterExact(d, company, kind, current.name);
             if (now === undefined || !sameParent(now.parent, current.parent)) {
               throw conflict(`The ${spec.label} "${current.name}" was changed in TallyPrime after the preview.`);
             }
           },
           verify: async (d) => {
-            const after = await findMaster(d, company, kind, finalName);
+            const after = await findMasterExact(d, company, kind, finalName);
             if (after === undefined) return { confirmed: false, detail: `no ${spec.label} named "${finalName}" was found` };
             const parentOk = fields.parent === undefined || sameParent(after.parent, fields.parent);
             const numberingOk =

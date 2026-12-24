@@ -7,7 +7,7 @@ import { fetchStockItems } from '../read/inventory.js';
 import { fetchSimpleMasters } from '../read/simpleMasters.js';
 import { fetchVoucherTypes } from '../read/voucherTypes.js';
 import type { ToolDeps } from './toolResult.js';
-import { currentGroups, findExisting, requireExisting } from './writeInputs.js';
+import { currentGroups, findExact, findExisting, requireExisting } from './writeInputs.js';
 
 /**
  * The masters behind tally_create_master / tally_alter_master / tally_delete_master,
@@ -272,7 +272,7 @@ export async function resolveMasterFields(
   return { fields, shown };
 }
 
-/** Find an existing master of a kind, or undefined. */
+/** Find the master a person named, or undefined. Loose: see findByName. */
 export async function findMaster(
   deps: ToolDeps,
   company: string,
@@ -280,6 +280,16 @@ export async function findMaster(
   name: string
 ): Promise<MasterRecord | undefined> {
   return findExisting(await listMasters(deps, company, kind), name, (m) => m.name);
+}
+
+/** findMaster without the loose fallback, for clash, recheck and read-back checks. */
+export async function findMasterExact(
+  deps: ToolDeps,
+  company: string,
+  kind: MasterKind,
+  name: string
+): Promise<MasterRecord | undefined> {
+  return findExact(await listMasters(deps, company, kind), name, (m) => m.name);
 }
 
 /**

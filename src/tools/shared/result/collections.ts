@@ -216,8 +216,34 @@ export function findByName<T>(
   nameOf: (record: T) => string
 ): T | undefined {
   const lowered = name.toLowerCase();
-  return (
+  const exact =
     records.find((record) => nameOf(record) === name) ??
-    records.find((record) => nameOf(record).toLowerCase() === lowered)
+    records.find((record) => nameOf(record).toLowerCase() === lowered);
+  if (exact !== undefined) return exact;
+
+  // A name holding a line break, a hidden control character or an edge space
+  // cannot be typed back faithfully, so match it loosely — but only when
+  // exactly one record fits. The record's own name is what gets written.
+  const wanted = looseNameKey(name);
+  const loose = records.filter((record) => looseNameKey(nameOf(record)) === wanted);
+  return loose.length === 1 ? loose[0] : undefined;
+}
+
+/**
+ * A name reduced to what a person would read: control characters dropped,
+ * whitespace collapsed, edges trimmed, case folded.
+ *
+ * The XML path strips characters such as U+0004 that the JSON path keeps, and
+ * trims values the JSON path does not, so the same master can arrive spelled two
+ * ways. Compare names read from TallyPrime with this, never with ===.
+ */
+export function looseNameKey(text: string | null | undefined): string {
+  return (
+    (text ?? '')
+      // eslint-disable-next-line no-control-regex -- control characters are exactly what is removed
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase()
   );
 }

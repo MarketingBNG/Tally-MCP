@@ -70,6 +70,18 @@ export function findExisting<T>(records: readonly T[], name: string, nameOf: (r:
   return findByName(records, name.trim(), nameOf);
 }
 
+/**
+ * Find a record by exact or case-insensitive name, never loosely.
+ *
+ * Use this wherever the answer decides whether a write is safe or has landed:
+ * findExisting would let "A\r\nB" stand in for "A B", so a rename between the two
+ * would look like a clash beforehand and like a success when nothing changed.
+ */
+export function findExact<T>(records: readonly T[], name: string, nameOf: (r: T) => string): T | undefined {
+  const lowered = name.toLowerCase();
+  return records.find((r) => nameOf(r) === name) ?? records.find((r) => nameOf(r).toLowerCase() === lowered);
+}
+
 /** Require an existing record, refusing with the nearest names when it is missing. */
 export function requireExisting<T>(
   records: readonly T[],
@@ -104,7 +116,7 @@ export function requireAbsent<T>(
   nameOf: (r: T) => string,
   kind: string
 ): void {
-  const found = findExisting(records, name, nameOf);
+  const found = findExact(records, name.trim(), nameOf);
   if (found !== undefined) {
     throw new TallyError(
       'INVALID_PARAMETERS',

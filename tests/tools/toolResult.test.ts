@@ -40,3 +40,21 @@ describe('findByName', () => {
     expect(findByName(records, 'Cash-in-Hand', nameOf)).toBeUndefined();
   });
 });
+
+describe('findByName, loose fallback', () => {
+  const nameOf = (r: { name: string }): string => r.name;
+
+  it('finds a name holding a line break, a control character or an edge space', () => {
+    const records = [
+      { name: 'Widget\r\nSKU: WID-01' },
+      { name: 'Acme\u0004 Inc ' },
+    ];
+    expect(findByName(records, 'Widget SKU: WID-01', nameOf)).toBe(records[0]);
+    expect(findByName(records, 'acme inc', nameOf)).toBe(records[1]);
+  });
+
+  it('refuses to guess when two records reduce to the same name', () => {
+    const records = [{ name: 'A\r\nB' }, { name: 'A  B' }];
+    expect(findByName(records, 'A B', nameOf)).toBeUndefined();
+  });
+});

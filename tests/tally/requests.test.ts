@@ -18,6 +18,11 @@ describe('escapeXml', () => {
     expect(escapeXml('Gupta & Co <"Ltd">')).toBe('Gupta &amp; Co &lt;&quot;Ltd&quot;&gt;');
   });
 
+  it('sends control characters as references so an XML reader cannot normalise them', () => {
+    expect(escapeXml('Widget\r\nSKU: WID-01')).toBe('Widget&#13;&#10;SKU: WID-01');
+    expect(escapeXml('A\tB\u0004C')).toBe('A&#9;B&#4;C');
+  });
+
   it('escapes apostrophes in party names', () => {
     expect(escapeXml("O'Brien")).toBe('O&apos;Brien');
   });

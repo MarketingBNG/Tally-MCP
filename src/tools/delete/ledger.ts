@@ -7,7 +7,7 @@ import {
   conflict,
   currentLedgers,
   describeSigned,
-  findExisting,
+  findExact,
   masterNameSchema,
   requireExisting,
   writeTargetCompany,
@@ -55,12 +55,12 @@ export function registerDeleteLedgerTool(server: McpServer, deps: ToolDeps): voi
           body: buildImportRequest('All Masters', company, [ledgerMessage('Delete', ledger.name)]),
           expect: { deleted: 1 },
           recheck: async (d) => {
-            if (findExisting(await currentLedgers(d, company), ledger.name, (l) => l.name) === undefined) {
+            if (findExact(await currentLedgers(d, company), ledger.name, (l) => l.name) === undefined) {
               throw conflict(`The ledger "${ledger.name}" no longer exists in TallyPrime.`);
             }
           },
           verify: async (d) => {
-            const still = findExisting(await currentLedgers(d, company), ledger.name, (l) => l.name);
+            const still = findExact(await currentLedgers(d, company), ledger.name, (l) => l.name);
             return {
               confirmed: still === undefined,
               detail: still === undefined ? `"${ledger.name}" is gone` : `"${ledger.name}" is still present`,

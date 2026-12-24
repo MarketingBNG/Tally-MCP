@@ -7,7 +7,7 @@ import { runTool, type ToolDeps } from '../shared/toolResult.js';
 import { conflict, masterNameSchema, writeTargetCompany } from '../shared/writeInputs.js';
 import {
   assertFieldsFitKind,
-  findMaster,
+  findMasterExact,
   KIND_SPECS,
   masterInputShape,
   resolveMasterFields,
@@ -50,7 +50,7 @@ export function registerCreateMasterTool(server: McpServer, deps: ToolDeps): voi
         }
 
         const company = await writeTargetCompany(deps, input.company);
-        const existing = await findMaster(deps, company, kind, input.name);
+        const existing = await findMasterExact(deps, company, kind, input.name);
         if (existing !== undefined) {
           throw new TallyError('INVALID_PARAMETERS', `A ${spec.label} named "${existing.name}" already exists in TallyPrime.`, {
             suggestion: 'To change it, use tally_alter_master. To make a new one, choose a different name.',
@@ -66,12 +66,12 @@ export function registerCreateMasterTool(server: McpServer, deps: ToolDeps): voi
           body: buildImportRequest('All Masters', company, [masterMessage(spec.tag, 'Create', input.name, fields)]),
           expect: { created: 1 },
           recheck: async (d) => {
-            if ((await findMaster(d, company, kind, input.name)) !== undefined) {
+            if ((await findMasterExact(d, company, kind, input.name)) !== undefined) {
               throw conflict(`A ${spec.label} named "${input.name}" was created in TallyPrime after the preview.`);
             }
           },
           verify: async (d) => {
-            const made = await findMaster(d, company, kind, input.name);
+            const made = await findMasterExact(d, company, kind, input.name);
             if (made === undefined) return { confirmed: false, detail: `no ${spec.label} named "${input.name}" was found` };
             const parentOk = fields.parent === undefined || sameParent(made.parent, fields.parent);
             const valueOk = fields.openingValue === undefined || made.openingValue === fields.openingValue;

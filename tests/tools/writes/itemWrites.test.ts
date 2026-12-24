@@ -270,6 +270,33 @@ describe('tally_create_stock_journal', () => {
     expect(String(preview.warnings)).toMatch(/valued at 20\.00 .* 24\.00/);
   });
 
+  it.each([
+    ['no stock-in list', ''],
+    ['an empty stock-in list', '<INVENTORYENTRIESIN.LIST> </INVENTORYENTRIESIN.LIST>'],
+  ])('writes stock off with nothing coming in, read back with %s', async (_case, emptyIn) => {
+    const preview = await callToolOk(registry, 'tally_create_stock_journal', {
+      date: TRANSFER.date,
+      consumed: TRANSFER.consumed,
+    });
+    expect(String(preview.warnings)).toMatch(/writes stock valued at 20\.00 off the books/);
+
+    mock.onBodyContaining('<TALLYREQUEST>Import Data', () => {
+      stored = `<ENVELOPE><BODY><DATA><COLLECTION>
+        <VOUCHER VCHTYPE="Stock Journal"><GUID>${GUID}</GUID><MASTERID>300</MASTERID><ALTERID>9</ALTERID>
+          <DATE>20250901</DATE><VOUCHERTYPENAME>Stock Journal</VOUCHERTYPENAME><VOUCHERNUMBER>1</VOUCHERNUMBER>
+          <ISCANCELLED>No</ISCANCELLED><ISOPTIONAL>No</ISOPTIONAL>
+          <INVENTORYENTRIESOUT.LIST><STOCKITEMNAME>Widget</STOCKITEMNAME><ISDEEMEDPOSITIVE>No</ISDEEMEDPOSITIVE>
+            <RATE>10.00/nos</RATE><AMOUNT>20.00</AMOUNT><ACTUALQTY> 2 nos</ACTUALQTY><BILLEDQTY> 2 nos</BILLEDQTY>
+          </INVENTORYENTRIESOUT.LIST>${emptyIn}
+        </VOUCHER></COLLECTION></DATA></BODY></ENVELOPE>`;
+      return { body: CREATED_REPLY };
+    });
+    const result = await callToolOk(registry, 'tally_confirm_write', { confirmToken: preview.confirmToken });
+    expect(result.status).toMatch(/^WRITTEN and confirmed/);
+    expect(imports()[0]).toContain('<INVENTORYENTRIESOUT.LIST>');
+    expect(imports()[0]).not.toContain('<INVENTORYENTRIESIN.LIST>');
+  });
+
   it('refuses a type that is not a stock journal', async () => {
     const error = await callToolError(registry, 'tally_create_stock_journal', { ...TRANSFER, voucherType: 'Journal' });
     expect(error.message).toMatch(/not a stock journal type/);

@@ -47,7 +47,11 @@ export function registerCreateStockJournalTool(server: McpServer, deps: ToolDeps
           .describe('Default "Stock Journal". A custom type must be based on Stock Journal.'),
         date: isoDateSchema.describe('Voucher date, ISO YYYY-MM-DD.'),
         consumed: z.array(stockLineSchema).min(1).max(200).describe('Stock going OUT.'),
-        produced: z.array(stockLineSchema).min(1).max(200).describe('Stock coming IN.'),
+        produced: z
+          .array(stockLineSchema)
+          .max(200)
+          .default([])
+          .describe('Stock coming IN. Leave empty to write stock off (consumption only).'),
         narration: z.string().max(2000).optional(),
         voucherNumber: z
           .string()
@@ -70,7 +74,12 @@ export function registerCreateStockJournalTool(server: McpServer, deps: ToolDeps
         const out = resolveStockLines(masters, input.consumed, 'Consumed');
         const into = resolveStockLines(masters, input.produced, 'Produced');
         const warnings: string[] = [];
-        if (!out.total.equals(into.total)) {
+        if (into.lines.length === 0) {
+          warnings.push(
+            `Nothing comes in, so this writes stock valued at ${out.total.toFixed(2)} off the books. ` +
+              'No ledger is touched: the loss shows only through the lower closing stock.'
+          );
+        } else if (!out.total.equals(into.total)) {
           warnings.push(
             `Stock going out is valued at ${out.total.toFixed(2)} and stock coming in at ` +
               `${into.total.toFixed(2)}. That is normal for production at a different cost, but for a ` +

@@ -9,7 +9,7 @@ import {
   currentGroups,
   currentLedgers,
   describeSigned,
-  findExisting,
+  findExact,
   masterNameSchema,
   requireAbsent,
   requireExisting,
@@ -113,15 +113,15 @@ export function registerCreateLedgerTool(server: McpServer, deps: ToolDeps): voi
           expect: { created: 1 },
           recheck: async (d) => {
             const now = await currentLedgers(d, company);
-            if (findExisting(now, input.name, (l) => l.name) !== undefined) {
+            if (findExact(now, input.name, (l) => l.name) !== undefined) {
               throw conflict(`A ledger named "${input.name}" was created in TallyPrime after the preview.`);
             }
-            if (findExisting(await currentGroups(d, company), group.name, (g) => g.name) === undefined) {
+            if (findExact(await currentGroups(d, company), group.name, (g) => g.name) === undefined) {
               throw conflict(`The group "${group.name}" no longer exists in TallyPrime.`);
             }
           },
           verify: async (d) => {
-            const made = findExisting(await currentLedgers(d, company), input.name, (l) => l.name);
+            const made = findExact(await currentLedgers(d, company), input.name, (l) => l.name);
             if (made === undefined) {
               return { confirmed: false, detail: `no ledger named "${input.name}" was found` };
             }

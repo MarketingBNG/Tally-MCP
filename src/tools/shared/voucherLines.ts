@@ -11,6 +11,7 @@ import type {
 import type { NestedRecord } from '../../tally/TallyResponseParser.js';
 import { TallyError } from '../../tally/TallyError.js';
 import { fetchStockItems } from '../read/inventory.js';
+import { looseNameKey } from './result/collections.js';
 import { fetchSimpleMasters } from '../read/simpleMasters.js';
 import type { ToolDeps } from './toolResult.js';
 import { amountSchema, requireExisting, toTallySigned } from './writeInputs.js';
@@ -303,7 +304,8 @@ function totalsByLedger(pairs: readonly (readonly [string, string | null | undef
   const totals = new Map<string, Decimal>();
   for (const [ledger, amount] of pairs) {
     if (amount === null || amount === undefined) continue;
-    totals.set(ledger, (totals.get(ledger) ?? new Decimal(0)).plus(amount));
+    const name = looseNameKey(ledger);
+    totals.set(name, (totals.get(name) ?? new Decimal(0)).plus(amount));
   }
   return new Map([...totals].filter(([, v]) => !v.isZero()).map(([k, v]) => [k, v.toFixed(4)]));
 }
@@ -321,7 +323,7 @@ export function itemVoucherMatches(voucher: Voucher, content: VoucherContent): b
   if (actual.size !== expected.size || [...expected].some(([k, v]) => actual.get(k) !== v)) return false;
 
   const key = (item: string | undefined, amount: string | undefined, quantity: string | undefined): string =>
-    `${item ?? ''}\u0000${money(amount)}\u0000${qty(quantity)}`;
+    `${looseNameKey(item)}\u0000${money(amount)}\u0000${qty(quantity)}`;
   const got = (voucher.nested?.['ALLINVENTORYENTRIES.LIST'] ?? [])
     .map((r) => key(r.fields.STOCKITEMNAME, r.fields.AMOUNT, r.fields.BILLEDQTY))
     .sort();
@@ -333,7 +335,7 @@ function centresIn(records: readonly NestedRecord[] | undefined): Set<string> {
   const found = new Set<string>();
   for (const category of records ?? []) {
     for (const centre of category.nested?.['COSTCENTREALLOCATIONS.LIST'] ?? []) {
-      found.add(`${centre.fields.NAME ?? ''}\u0000${money(centre.fields.AMOUNT)}`);
+      found.add(`${looseNameKey(centre.fields.NAME)}\u0000${money(centre.fields.AMOUNT)}`);
     }
   }
   return found;
@@ -346,19 +348,19 @@ export function missingCostCentres(voucher: Voucher, content: VoucherContent): s
     const present = centresIn(records);
     for (const category of wanted ?? []) {
       for (const centre of category.centres) {
-        if (!present.has(`${centre.name}\u0000${money(centre.amount)}`)) missing.push(`${where}: ${centre.name} ${centre.amount}`);
+        if (!present.has(`${looseNameKey(centre.name)}\u0000${money(centre.amount)}`)) missing.push(`${where}: ${centre.name} ${centre.amount}`);
       }
     }
   };
   for (const line of content.lines) {
     if (line.costCentres === undefined) continue;
-    const entry = voucher.entries.find((e) => e.ledgerName === line.ledger);
+    const entry = voucher.entries.find((e) => looseNameKey(e.ledgerName) === looseNameKey(line.ledger));
     check(line.ledger, entry?.nested?.['CATEGORYALLOCATIONS.LIST'], line.costCentres);
   }
   for (const item of content.items ?? []) {
     if (item.costCentres === undefined) continue;
     const record = (voucher.nested?.['ALLINVENTORYENTRIES.LIST'] ?? []).find(
-      (r) => r.fields.STOCKITEMNAME === item.item && money(r.fields.AMOUNT) === money(item.amount)
+      (r) => looseNameKey(r.fields.STOCKITEMNAME) === looseNameKey(item.item) && money(r.fields.AMOUNT) === money(item.amount)
     );
     const allocations = (record?.nested?.['ACCOUNTINGALLOCATIONS.LIST'] ?? []).flatMap(
       (a) => a.nested?.['CATEGORYALLOCATIONS.LIST'] ?? []
@@ -375,7 +377,7 @@ export function stockJournalMatches(
   produced: readonly StockLine[]
 ): boolean {
   const key = (item: string | undefined, amount: string | undefined, quantity: string | undefined): string =>
-    `${item ?? ''}\u0000${money(amount)}\u0000${qty(quantity)}`;
+    `${looseNameKey(item)}\u0000${money(amount)}\u0000${qty(quantity)}`;
   const side = (tag: string, lines: readonly StockLine[], sign: string): boolean => {
     const got = (voucher.nested?.[tag] ?? []).map((r) => key(r.fields.STOCKITEMNAME, r.fields.AMOUNT, r.fields.BILLEDQTY)).sort();
     const want = lines.map((l) => key(l.item, `${sign}${l.amount}`, l.quantity)).sort();

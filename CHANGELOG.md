@@ -12,6 +12,12 @@ work accumulates. `npm version <patch|minor|major>` stamps it with the released
 version and date and commits it alongside the bump, so the number and its notes
 can never drift apart. See the Releasing section in the README.
 
+## 1.2.1 — unreleased
+**Stock can now be written off, and names with hidden characters no longer block an entry.**
+- A stock journal can now have stock going out with nothing coming in, for damaged, lost or expired stock. The preview says how much value leaves the books, and that no expense ledger is touched.
+- Fixed: a voucher was refused when a ledger or item name contained a line break or another hidden character. Such names are now sent to TallyPrime exactly as it holds them, and Claude can find them from the name as you would read it. If two names look the same, Claude does not guess between them.
+- Fixed: a voucher that had been posted correctly could be reported as not confirmed, because of a line break in its narration or stray spaces in a name.
+
 ## 1.2.0 — 2026-10-14
 **Claude can now post item invoices, split entries across cost centres and move stock.**
 - Sales, purchase, credit and debit notes, delivery and receipt notes can carry stock item lines (item, quantity, rate, godown and the sales/purchase ledger).

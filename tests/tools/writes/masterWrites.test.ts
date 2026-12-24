@@ -132,6 +132,16 @@ describe('tally_alter_master', () => {
     expect(error.message).toMatch(/cannot be renamed/);
   });
 
+  it('lets a messy name be renamed to its tidy form instead of calling it a clash', async () => {
+    mock.onBodyContaining('<ID>StockGroupMasters</ID>', { body: STOCK_GROUPS.replace('Raw Material', 'Raw&#13;&#10;Material') });
+    const preview = await callToolOk(registry, 'tally_alter_master', {
+      kind: 'stockGroup',
+      name: 'Raw Material',
+      newName: 'Raw Material',
+    });
+    expect(JSON.stringify(preview.changes)).toContain('"to":"Raw Material"');
+  });
+
   it('treats "Primary" and empty as the same top level, so nothing changes', async () => {
     const error = await callToolError(registry, 'tally_alter_master', { kind: 'stockGroup', name: 'Raw Material', parent: '' });
     expect(error.message).toMatch(/Nothing to change/);

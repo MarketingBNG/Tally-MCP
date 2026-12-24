@@ -25,6 +25,7 @@ import {
   type ItemLineInput,
 } from './voucherLines.js';
 import { companyBookYear, companyNamed, type ToolDeps } from './toolResult.js';
+import { looseNameKey } from './result/collections.js';
 import {
   amountSchema,
   currentGroups,
@@ -524,23 +525,26 @@ export function headerMismatches(voucher: Voucher, content: VoucherContent): str
   const problems: string[] = [];
   if (
     content.reference !== undefined &&
-    (voucher.fields?.REFERENCE ?? null) !== content.reference
+    looseNameKey(voucher.fields?.REFERENCE) !== looseNameKey(content.reference)
   ) {
     problems.push(
       `reference: wanted "${content.reference}", found "${String(voucher.fields?.REFERENCE ?? '')}"`
     );
   }
-  if (content.voucherNumber !== undefined && voucher.voucherNumber !== content.voucherNumber) {
+  if (content.voucherNumber !== undefined && looseNameKey(voucher.voucherNumber) !== looseNameKey(content.voucherNumber)) {
     problems.push(
       `voucherNumber: wanted "${content.voucherNumber}", found "${String(voucher.voucherNumber)}"`
     );
   }
-  if (content.partyLedger !== undefined && voucher.partyLedgerName !== content.partyLedger) {
+  if (content.partyLedger !== undefined && looseNameKey(voucher.partyLedgerName) !== looseNameKey(content.partyLedger)) {
     problems.push(
       `party: wanted "${content.partyLedger}", found "${String(voucher.partyLedgerName)}"`
     );
   }
-  if ((content.narration ?? '') !== (voucher.narration ?? '')) {
+  // TallyPrime stores a line break as CR LF and the reader trims, so compare
+  // narrations with both normalised rather than flag a voucher that landed.
+  const plain = (text: string | null | undefined): string => (text ?? '').replace(/\r\n?/g, '\n').trim();
+  if (plain(content.narration) !== plain(voucher.narration)) {
     problems.push(
       `narration: wanted "${content.narration ?? ''}", found "${voucher.narration ?? ''}"`
     );

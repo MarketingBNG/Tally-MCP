@@ -10,7 +10,7 @@ import {
   currentGroups,
   currentLedgers,
   describeSigned,
-  findExisting,
+  findExact,
   masterNameSchema,
   requireAbsent,
   requireExisting,
@@ -125,7 +125,7 @@ export function registerAlterLedgerTool(server: McpServer, deps: ToolDeps): void
           body: buildImportRequest('All Masters', company, [ledgerMessage('Alter', ledger.name, fields)]),
           expect: { altered: 1 },
           recheck: async (d) => {
-            const now = findExisting(await currentLedgers(d, company), ledger.name, (l) => l.name);
+            const now = findExact(await currentLedgers(d, company), ledger.name, (l) => l.name);
             if (
               now === undefined ||
               now.parent !== before.group ||
@@ -135,7 +135,7 @@ export function registerAlterLedgerTool(server: McpServer, deps: ToolDeps): void
             }
           },
           verify: async (d) => {
-            const after = findExisting(await currentLedgers(d, company), finalName, (l) => l.name);
+            const after = findExact(await currentLedgers(d, company), finalName, (l) => l.name);
             if (after === undefined) return { confirmed: false, detail: `no ledger named "${finalName}" was found` };
             const notLanded =
               Object.keys(details).length === 0

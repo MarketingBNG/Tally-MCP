@@ -5,7 +5,7 @@ import { companySchema } from '../../schemas/common.js';
 import { TallyError } from '../../tally/TallyError.js';
 import { runTool, type ToolDeps } from '../shared/toolResult.js';
 import { conflict, masterNameSchema, writeTargetCompany } from '../shared/writeInputs.js';
-import { findMaster, KIND_SPECS, WRITABLE_KINDS } from '../shared/masterKinds.js';
+import { findMaster, findMasterExact, KIND_SPECS, WRITABLE_KINDS } from '../shared/masterKinds.js';
 import { previewResult, WRITE_NOTICE } from '../confirm/flow.js';
 
 /**
@@ -50,12 +50,12 @@ export function registerDeleteMasterTool(server: McpServer, deps: ToolDeps): voi
           body: buildImportRequest('All Masters', company, [masterMessage(spec.tag, 'Delete', current.name)]),
           expect: { deleted: 1 },
           recheck: async (d) => {
-            if ((await findMaster(d, company, input.kind, current.name)) === undefined) {
+            if ((await findMasterExact(d, company, input.kind, current.name)) === undefined) {
               throw conflict(`The ${spec.label} "${current.name}" no longer exists in TallyPrime.`);
             }
           },
           verify: async (d) => {
-            const still = await findMaster(d, company, input.kind, current.name);
+            const still = await findMasterExact(d, company, input.kind, current.name);
             return {
               confirmed: still === undefined,
               detail: still === undefined ? `"${current.name}" is gone` : `"${current.name}" is still present`,
